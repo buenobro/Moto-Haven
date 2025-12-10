@@ -1,66 +1,36 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Wrench, Snowflake, Settings, Droplets, Gauge, CircleDot } from "lucide-react";
+import ServiceBookingDialog from "./ServiceBookingDialog";
 import mechanicImage from "@assets/stock_images/motorcycle_mechanic__3d02ce62.jpg";
+import type { Service } from "@shared/schema";
 
-interface Service {
-  id: string;
-  name: string;
-  description: string;
-  price: string;
-  icon: typeof Wrench;
-  popular?: boolean;
-}
-
-// todo: remove mock functionality
-const services: Service[] = [
-  {
-    id: "winterization",
-    name: "Winterization Package",
-    description: "Full prep for winter storage: fuel stabilizer, battery tender setup, tire care, and protective cover.",
-    price: "From $129",
-    icon: Snowflake,
-    popular: true,
-  },
-  {
-    id: "oil-change",
-    name: "Oil & Filter Service",
-    description: "Premium synthetic oil change with filter replacement. Includes 21-point inspection.",
-    price: "From $89",
-    icon: Droplets,
-  },
-  {
-    id: "tire-swap",
-    name: "Tire Mount & Balance",
-    description: "Professional tire mounting and dynamic balancing. We can source tires or use yours.",
-    price: "From $75/wheel",
-    icon: CircleDot,
-  },
-  {
-    id: "full-service",
-    name: "Full Service",
-    description: "Complete maintenance package: oil, brakes, chain, fluids, and comprehensive inspection.",
-    price: "From $299",
-    icon: Wrench,
-  },
-  {
-    id: "spring-prep",
-    name: "Spring Ready Package",
-    description: "De-winterization, battery check, fluid top-up, and safety inspection to get you road-ready.",
-    price: "From $149",
-    icon: Gauge,
-  },
-  {
-    id: "custom",
-    name: "Custom Work",
-    description: "Accessory installation, custom modifications, and specialty work. Get a quote for your project.",
-    price: "Quote",
-    icon: Settings,
-  },
-];
+const iconMap: Record<string, typeof Wrench> = {
+  Wrench,
+  Snowflake,
+  Settings,
+  Droplets,
+  Gauge,
+  CircleDot,
+};
 
 export default function ServicesSection() {
+  const [selectedService, setSelectedService] = useState<Service | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  const { data: services, isLoading } = useQuery<Service[]>({
+    queryKey: ["/api/services"],
+  });
+
+  const handleBook = (service: Service) => {
+    setSelectedService(service);
+    setDialogOpen(true);
+  };
+
   return (
     <section id="services" className="py-20 bg-muted" data-testid="section-services">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -91,41 +61,68 @@ export default function ServicesSection() {
           </div>
 
           <div className="grid sm:grid-cols-2 gap-4">
-            {services.map((service) => (
-              <Card
-                key={service.id}
-                className="hover-elevate"
-                data-testid={`card-service-${service.id}`}
-              >
-                <CardContent className="p-5">
-                  <div className="flex items-start gap-3 mb-3">
-                    <div className="p-2 rounded-md bg-primary/10">
-                      <service.icon className="h-5 w-5 text-primary" />
+            {isLoading ? (
+              Array.from({ length: 6 }).map((_, i) => (
+                <Card key={i}>
+                  <CardContent className="p-5">
+                    <Skeleton className="h-10 w-10 rounded-md mb-3" />
+                    <Skeleton className="h-5 w-3/4 mb-2" />
+                    <Skeleton className="h-4 w-full mb-1" />
+                    <Skeleton className="h-4 w-2/3 mb-3" />
+                    <div className="flex items-center justify-between">
+                      <Skeleton className="h-5 w-20" />
+                      <Skeleton className="h-8 w-16" />
                     </div>
-                    {service.popular && (
-                      <Badge className="ml-auto text-xs">Popular</Badge>
-                    )}
-                  </div>
-                  <h3 className="font-semibold text-foreground mb-1">{service.name}</h3>
-                  <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
-                    {service.description}
-                  </p>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-foreground">{service.price}</span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      data-testid={`button-book-${service.id}`}
-                    >
-                      Book
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+                  </CardContent>
+                </Card>
+              ))
+            ) : (
+              services?.map((service) => {
+                const Icon = iconMap[service.iconName] || Wrench;
+                return (
+                  <Card
+                    key={service.id}
+                    className="hover-elevate"
+                    data-testid={`card-service-${service.id}`}
+                  >
+                    <CardContent className="p-5">
+                      <div className="flex items-start gap-3 mb-3">
+                        <div className="p-2 rounded-md bg-primary/10">
+                          <Icon className="h-5 w-5 text-primary" />
+                        </div>
+                        {service.popular && (
+                          <Badge className="ml-auto text-xs">Popular</Badge>
+                        )}
+                      </div>
+                      <h3 className="font-semibold text-foreground mb-1">{service.name}</h3>
+                      <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
+                        {service.description}
+                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-foreground">{service.price}</span>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleBook(service)}
+                          data-testid={`button-book-${service.id}`}
+                        >
+                          Book
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })
+            )}
           </div>
         </div>
       </div>
+
+      <ServiceBookingDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        service={selectedService}
+      />
     </section>
   );
 }
